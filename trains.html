@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>אפליקציית כושר ותזונה</title>
+    
+    <!-- Google Fonts: Heebo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Heebo', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons (CDN) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        /* תמיכה באזור הבטוח של האייפון (Notch/Home Indicator) */
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
+        /* הסתרת פס הגלילה למראה של אפליקציה אמיתית */
+        ::-webkit-scrollbar { display: none; }
+        
+        /* אנימציות ועיצובים מיוחדים */
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .pulse-glow { animation: pulseGlow 2s infinite; }
+        @keyframes pulseGlow {
+            0% { filter: drop-shadow(0 0 5px rgba(132,204,22,0.6)); }
+            50% { filter: drop-shadow(0 0 12px rgba(132,204,22,1)); }
+            100% { filter: drop-shadow(0 0 5px rgba(132,204,22,0.6)); }
+        }
+        
+        /* מניעת הדגשת טקסט בלחיצה */
+        * { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-black text-white font-sans antialiased selection:bg-lime-500 selection:text-black">
+
+    <div class="w-full max-w-md mx-auto bg-black min-h-screen relative flex flex-col">
+        
+        <div id="app-content" class="flex-1 overflow-y-auto px-4 pt-6 pb-24 fade-in">
+            <!-- התוכן יוזרק לכאן -->
+        </div>
+
+        <button id="fab-reset" onclick="resetCurrentWorkout()" class="hidden fixed bottom-24 right-4 md:right-[calc(50%-13rem)] w-14 h-14 bg-lime-500 rounded-full items-center justify-center text-black shadow-[0_0_15px_rgba(132,204,22,0.6)] z-40 active:scale-90 transition-transform">
+            <i data-lucide="rotate-ccw"></i>
+        </button>
+
+        <div id="bottom-nav" class="fixed bottom-0 w-full max-w-md mx-auto bg-neutral-950 border-t border-neutral-900 pb-safe pt-2 px-2 z-50 flex justify-evenly items-center pb-2">
+            <!-- כפתורי הניווט יוזרקו לכאן -->
+        </div>
+
+    </div>
+
+    <script>
+        // --- מסדי נתונים (מעודכן ל-2 אימונים ממוקדים עם דגשי עלית) ---
+        const workouts = {
+            0: {
+                id: 'A', name: 'אימון A: דחיקה + ליבה', exercises: [
+                    { id: 'a1', name: 'לחיצת חזה מורכבת', sets: 4, reps: '8-10', rest: 90, 
+                      desc: 'כיווץ שכמות לאחור ולמטה (Retraction & Depression). ירידה אקסצנטרית נשלטת של 3-4 שניות, עצירה לשנייה בתחתית לביטול תנופה (Dead-stop), ודחיקה מתפרצת.', 
+                      breathing: 'שאיפה עמוקה בירידה (ניפוח בית החזה), נשיפה עוצמתית בעלייה. לשמור על יציבות אגנית (גלוטס מכווצים).' },
+                    { id: 'a2', name: 'לחיצת כתפיים יושבת', sets: 4, reps: '8-12', rest: 90, 
+                      desc: 'מנח שורש כף יד נעול בקו ישר מעל המרפק. תנועה מלאה עד לנעילת מרפקים. מנע הקשתת יתר בגב התחתון (Rib flare).', 
+                      breathing: 'שאיפה למרכז הבטן (Bracing) למטה, נשיפה בשליש העליון של הדחיקה. אגן מקובע למושב.' },
+                    { id: 'a3', name: 'מקבילים (Dips)', sets: 3, reps: '8-12', rest: 90, 
+                      desc: 'נטיית גו קדימה (כ-30 מעלות) ומרפקים בזווית 45 מעלות החוצה למיקוד עמוק בחזה התחתון. סחיטה מלאה בעלייה ללא נעילת מרפקים אגרסיבית.', 
+                      breathing: 'שאיפה בירידה, נשיפה + כיווץ רצפת אגן בדחיפה. שחרור מוחלט (Drop) במנוחה בין הסטים.' },
+                    { id: 'a4', name: 'הרחקת זרועות לצדדים', sets: 3, reps: '12-15', rest: 60, 
+                      desc: 'תנועה מובילה מהמרפקים, לא מכפות הידיים ("לשפוך מים מכדים"). פוקוס על מתח מתמיד בכתף האמצעית ללא תנופת אגן.', 
+                      breathing: 'אגן רפוי ומשוחרר לחלוטין. נשימה קצבית ואחידה, אין צורך בקיבוע בטני כאן.' },
+                    { id: 'a5', name: 'פשיטת מרפקים', sets: 3, reps: '12-15', rest: 60, 
+                      desc: 'נעילת מרפקים לצדי הגוף. התנועה מתבצעת אך ורק ממפרק המרפק (ללא תזוזת כתף). עבודה עד הגעה לכשל שרירי.', 
+                      breathing: 'נשיפה בדחיפה מטה. הרפיה אגנית מוחלטת.' },
+                    { id: 'a6', name: 'העלאת ברכיים בתלייה (Core)', sets: 3, reps: '15-20', rest: 60, 
+                      desc: 'הסוד: סיבוב אגן לאחור (Posterior Pelvic Tilt) בתחילת התנועה. קרב את האגן לצלעות התחתונות, לא רק להרים רגליים באוויר. שליטה אקסצנטרית ללא נדנוד.', 
+                      breathing: 'נשיפה חזקה, שאיבת טבור פנימה וכיווץ סוגרים בכל כיווץ. הרפיה בירידה מטה.' },
+                    { id: 'a7', name: 'פרוטוקול קיגל הפוך (שחרור)', sets: 1, reps: '5 דק׳', rest: 300, 
+                      desc: 'שכיבה על הגב, ברכיים כפופות. איפוס המערכת הנוירומוסקולרית לאחר אימון דחיקה עצים.', 
+                      breathing: 'נשימה סרעפתית עמוקה. 10 שניות כיווץ מתון (30% כוח) -> הרפיה מודעת ארוכה והדמיית "צניחת מעלית" לקומת המרתף.' }
+                ]
+            },
+            1: {
+                id: 'B', name: 'אימון B: משיכה + רגליים', exercises: [
+                    { id: 'b1', name: 'סקוואט גביע / דאמבלים', sets: 4, reps: '8-10', rest: 120, 
+                      desc: 'יצירת "חצובה" בכף הרגל (משקל שווה על עקב, בוהן גדולה, זרת). דחיפת ברכיים החוצה מעל האצבעות. ירידה לפחות עד שבירת קו המקביל (Below parallel).', 
+                      breathing: 'קריטי: שאיפה לבטן (Bracing) תוך פתיחת אגן בירידה. נשיפה קולנית וכיווץ עוצמתי (קיגל) בעלייה.' },
+                    { id: 'b2', name: 'עליות מתח (Pull-ups)', sets: 4, reps: '8-12', rest: 120, 
+                      desc: 'התחלה משכמות משוחררות לגמרי (Dead hang). התנעת התנועה במשיכת שכמות מטה, הבאת החזה לכיוון המוט, ומשיכת מרפקים ל"כיסים האחוריים".', 
+                      breathing: 'שאיפה והרפיה מלאה בתחתית, נשיפה חזקה וכיווץ אגני מתון במשיכה למעלה.' },
+                    { id: 'b3', name: 'דדליפט רומני (RDL)', sets: 4, reps: '8-10', rest: 120, 
+                      desc: 'ברכיים כפופות קלות (Soft knees) אך מקובעות! התנועה היא אך ורק דחיפת אגן לאחור (Hinge) עד למתיחה מקסימלית בירך האחורית. משקולות צמודות לשוקיים.', 
+                      breathing: 'שאיפה עמוקה והארכת אגן בירידה. נשיפה קולנית וכיווץ עז של הישבן (הכנסת אגן חזרה למנח נטרלי) בעלייה.' },
+                    { id: 'b4', name: 'חתירה ברוחב כתפיים', sets: 4, reps: '8-10', rest: 90, 
+                      desc: 'משיכת המשקולות/מוט לכיוון הטבור (לא לחזה), תוך סחיטת השכמות יחד. מנע תנועת תנופה (Cheating) מהגב התחתון.', 
+                      breathing: 'נשיפה וכיווץ בשלב המשיכה (קונצנטרי), שאיפה איטית והרפיה מבוקרת בירידה.' },
+                    { id: 'b5', name: 'מכרעים בולגריים (Bulgarian)', sets: 3, reps: '10-12 לכל רגל', rest: 90, 
+                      desc: 'כ-80% מהמשקל על הרגל הקדמית. ירידה אנכית "כמו מעלית". נטיית גו קלה קדימה תעביר את העומס לשרירי הישבן ותשפר יציבות.', 
+                      breathing: 'נשיפה בעלייה יחד עם כיווץ הליבה ורצפת האגן לייצוב.' },
+                    { id: 'b6', name: 'כפיפת ברכיים (Leg Curls)', sets: 3, reps: '12-15', rest: 60, 
+                      desc: 'פוקוס אקסצנטרי: הרמה רגילה, שחרור איטי (3 שניות) לחיזוק מיצוב ההמסטרינג ומניעת פציעות.', 
+                      breathing: 'מנח מבודד לחלוטין - השאר רצפת אגן רפויה כדי למנוע טונוס מיותר.' },
+                    { id: 'b7', name: 'כפיפת מרפקים (Bicep Curls)', sets: 3, reps: '10-15', rest: 60, 
+                      desc: 'מרפקים מקובעים לצדי הגוף, לא זזים קדימה. סופינציה (סיבוב כף היד החוצה) בשיא התנועה לכיווץ מקסימלי.', 
+                      breathing: 'עבודה מבודדת. שמירה על רצפת אגן פסיבית ומשוחררת לחלוטין.' }
+                ]
+            }
+        };
+
+        const nutritionPlan = [
+            { title: 'ארוחת בוקר', options: [
+                { name: 'חביתת סלמון ותרד', desc: '3 ביצים שלמות, 50ג\' סלמון מעושן, תרד, 2 פרוסות לחם מלא. עשיר בויטמין D ואומגה 3.' },
+                { name: 'קערת יוגורט וזרעים', desc: 'יוגורט יווני, חצי כוס פירות יער, חופן זרעי דלעת ואגוזים (מגנזיום ואבץ).' },
+                { name: 'דייסת שיבולת שועל אנאבולית', desc: 'שיבולת שועל, אבקת חלבון, כף חמאת בוטנים וזרעי צ\'יה.' }
+            ]},
+            { title: 'צהריים / לאחר אימון', options: [
+                { name: 'סטייק טונה וקינואה', desc: 'פילה טונה צרוב, כוס וחצי קינואה, חצי אבוקדו, סלט עגבניות ושמן זית.' },
+                { name: 'תבשיל עדשים שחורות ובטטה', desc: 'כוס וחצי תבשיל עדשים (חלבון ואבץ), בטטה בתנור, פרחי ברוקולי מאודים.' },
+                { name: 'פילה סלמון עשיר במגנזיום', desc: '150-200ג\' סלמון אפוי, אורז מלא, סלט ירוק כהה עם לימון.' }
+            ]},
+            { title: 'מנחה / קדם אימון', options: [
+                { name: 'שייק זרימת דם (Pump Shake)', desc: 'בננה, חצי מנת חלבון, כף אבקת קקאו נא (נוגדי חמצון), חלב.' },
+                { name: 'פחמימה וכוח מיידי', desc: 'פרוסת לחם מחמצת, טחינה גולמית (סידן ושומן בריא), מעט דבש.' },
+                { name: 'ביצים קשות ושקדים', desc: '2 ביצים קשות, חופן אגוזי מלך או שקדים.' }
+            ]},
+            { title: 'ארוחת ערב', options: [
+                { name: 'שקשוקת עגבניות ושום', desc: '3 ביצים, רוטב עגבניות, המון שום (אליצין מפחית קורטיזול). לחם מלא.' },
+                { name: 'קערת סלט ים-תיכוני', desc: 'סלט עלים, חצי כוס חומוס, בולגרית/פטה, זיתים, שמן זית ואגוזים.' },
+                { name: 'קציצות דגים ורוטב אדום', desc: 'קציצות דג טחון, רוטב עגבניות, כוס פסטה או כוסמת.' }
+            ]}
+        ];
+
+        const tabsConfig = [
+            { id: 0, label: 'Push + Core', icon: 'dumbbell' },
+            { id: 1, label: 'Pull + Legs', icon: 'activity' },
+            { id: 2, label: 'תזונה', icon: 'utensils' },
+            { id: 3, label: 'מעקב', icon: 'bar-chart-2' }
+        ];
+
+        // --- מצב האפליקציה (State) ---
+        let activeTab = 0;
+        let workoutData = {};
+        let expandedExercises = {};
+        
+        let activeTimer = null; 
+        let timerInterval = null;
+        
+        let nutritionActiveIdx = [0, 0, 0, 0];
+        let trackerState = { pelvicDone: false };
+
+        const heatmapDays = Array.from({ length: 28 }, (_, i) => Math.random() > 0.6);
+        heatmapDays[27] = true; 
+
+        // --- אתחול נתונים ---
+        function initData() {
+            Object.values(workouts).forEach(w => {
+                workoutData[w.id] = {};
+                w.exercises.forEach(ex => {
+                    workoutData[w.id][ex.id] = new Array(ex.sets).fill(false);
+                });
+            });
+        }
+
+        // --- פונקציות ליבה ---
+        function switchTab(tabId) {
+            activeTab = tabId;
+            renderApp();
+        }
+
+        function toggleExerciseInfo(exId) {
+            expandedExercises[exId] = !expandedExercises[exId];
+            renderApp();
+        }
+
+        function toggleSet(workoutId, exerciseId, setIndex, restSeconds) {
+            const isCompletedBefore = workoutData[workoutId][exerciseId][setIndex];
+            workoutData[workoutId][exerciseId][setIndex] = !isCompletedBefore;
+            
+            if (!isCompletedBefore) {
+                startTimer(restSeconds, exerciseId);
+            }
+            
+            renderApp();
+        }
+
+        function resetCurrentWorkout() {
+            if (activeTab < 2) {
+                const wId = workouts[activeTab].id;
+                workouts[activeTab].exercises.forEach(ex => {
+                    workoutData[wId][ex.id] = new Array(ex.sets).fill(false);
+                });
+                stopTimer();
+                renderApp();
+            }
+        }
+
+        function calcProgress(workoutId) {
+            let total = 0, completed = 0;
+            Object.values(workoutData[workoutId]).forEach(sets => {
+                total += sets.length;
+                completed += sets.filter(Boolean).length;
+            });
+            return total === 0 ? 0 : (completed / total) * 100;
+        }
+
+        function togglePelvic() {
+            trackerState.pelvicDone = !trackerState.pelvicDone;
+            renderApp();
+        }
+
+        // --- טיימר ---
+        function startTimer(seconds, exerciseId) {
+            stopTimer();
+            const endTime = Date.now() + (seconds * 1000);
+            activeTimer = { endTime: endTime, exerciseId: exerciseId, time: seconds };
+            
+            timerInterval = setInterval(() => {
+                if (!activeTimer) {
+                    stopTimer();
+                    return;
+                }
+                const remaining = Math.ceil((activeTimer.endTime - Date.now()) / 1000);
+                if (remaining <= 0) {
+                    stopTimer();
+                    if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+                    renderApp(); 
+                } else {
+                    activeTimer.time = remaining;
+                    updateTimerUI(); 
+                }
+            }, 500);
+            
+            renderApp();
+        }
+
+        function stopTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = null;
+            activeTimer = null;
+        }
+
+        function updateTimerUI() {
+            if (!activeTimer) return;
+            const el = document.getElementById(`timer-text-${activeTimer.exerciseId}`);
+            if (el) {
+                const mins = Math.floor(activeTimer.time / 60);
+                const secs = activeTimer.time % 60;
+                el.innerText = `${mins}:${secs.toString().padStart(2, '0')}`;
+            }
+        }
+
+        // --- תזונה Swipe ---
+        let touchStartX = 0;
+        function handleTouchStart(e) {
+            touchStartX = e.changedTouches[0].screenX;
+        }
+        function handleTouchEnd(e, mealIdx) {
+            let touchEndX = e.changedTouches[0].screenX;
+            if (touchStartX - touchEndX > 50) nextNutrition(mealIdx); 
+            if (touchStartX - touchEndX < -50) prevNutrition(mealIdx); 
+        }
+        function nextNutrition(idx) {
+            nutritionActiveIdx[idx] = (nutritionActiveIdx[idx] + 1) % nutritionPlan[idx].options.length;
+            renderApp();
+        }
+        function prevNutrition(idx) {
+            nutritionActiveIdx[idx] = (nutritionActiveIdx[idx] - 1 + nutritionPlan[idx].options.length) % nutritionPlan[idx].options.length;
+            renderApp();
+        }
+
+        // --- רינדור ---
+        function renderApp() {
+            const contentDiv = document.getElementById('app-content');
+            const fab = document.getElementById('fab-reset');
+            let html = '';
+
+            // אימונים (0-1)
+            if (activeTab === 0 || activeTab === 1) {
+                const w = workouts[activeTab];
+                fab.style.display = 'flex'; 
+                
+                const progress = calcProgress(w.id);
+                html += `
+                    <div class="mb-4 flex justify-between items-center">
+                        <h2 class="text-2xl font-black tracking-tight">${w.name}</h2>
+                    </div>
+                    <div class="w-full bg-neutral-800 h-2 rounded-full overflow-hidden mb-6 border border-neutral-700">
+                        <div class="h-full bg-lime-500 transition-all duration-500 ease-out shadow-[0_0_8px_#84cc16]" style="width: ${progress}%"></div>
+                    </div>
+                `;
+
+                w.exercises.forEach(ex => {
+                    const isExpanded = expandedExercises[ex.id];
+                    const setsData = workoutData[w.id][ex.id];
+                    
+                    html += `
+                        <div class="bg-neutral-900 rounded-2xl p-4 mb-4 border border-neutral-800 shadow-lg">
+                            <div class="flex justify-between items-start mb-3">
+                                <div class="flex-1">
+                                    <h3 class="text-neutral-100 font-bold text-lg mb-1">${ex.name}</h3>
+                                    <p class="text-neutral-400 text-sm">${ex.sets} סטים | ${ex.reps} חזרות</p>
+                                </div>
+                                <button onclick="toggleExerciseInfo('${ex.id}')" class="p-2 text-neutral-400 hover:text-lime-400 bg-neutral-800 rounded-full focus:outline-none focus:ring-2 focus:ring-lime-500">
+                                    <i data-lucide="info" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                            
+                            ${isExpanded ? `
+                            <div class="mb-4 p-3 bg-neutral-950 rounded-xl text-sm border-r-2 border-lime-500 fade-in">
+                                <p class="text-neutral-300 mb-2"><strong class="text-white text-[15px]">🎯 דגש מקצועי:</strong><br/>${ex.desc}</p>
+                                <p class="text-neutral-300"><strong class="text-white text-[15px]">🫁 נשימה ואגן:</strong><br/>${ex.breathing}</p>
+                            </div>
+                            ` : ''}
+
+                            <div class="flex items-center justify-between mt-4 bg-neutral-950 p-3 rounded-xl">
+                                <div class="flex gap-3 flex-wrap" dir="ltr">
+                                    ${setsData.map((isDone, i) => `
+                                        <button onclick="toggleSet('${w.id}', '${ex.id}', ${i}, ${ex.rest})" 
+                                                class="transition-transform active:scale-90 focus:outline-none ${isDone ? 'text-lime-500 glow-lime' : 'text-neutral-600'}">
+                                            <i data-lucide="${isDone ? 'check-circle-2' : 'circle'}" class="w-8 h-8"></i>
+                                        </button>
+                                    `).join('')}
+                                </div>
+                                
+                                <div class="min-w-[80px] text-left">
+                                    ${(activeTimer && activeTimer.exerciseId === ex.id) ? `
+                                        <div id="timer-container-${ex.id}" class="text-lime-400 font-mono text-xl pulse-glow flex items-center justify-end">
+                                            <i data-lucide="timer" class="w-5 h-5 inline ml-1"></i>
+                                            <span id="timer-text-${ex.id}">${Math.floor(activeTimer.time/60)}:${(activeTimer.time%60).toString().padStart(2,'0')}</span>
+                                        </div>
+                                    ` : `
+                                        <span class="text-neutral-500 font-mono text-sm">⏱️ ${ex.rest}s</span>
+                                    `}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            } 
+            // תזונה (2)
+            else if (activeTab === 2) {
+                fab.style.display = 'none';
+                html += `
+                    <h2 class="text-2xl font-black mb-2">תזונה 🥗</h2>
+                    <p class="text-neutral-400 text-sm mb-6">צמחוני / פסקטריאני ~ 2700 קלוריות לפאמפ והורמונים</p>
+                `;
+
+                nutritionPlan.forEach((meal, idx) => {
+                    const currentOpt = meal.options[nutritionActiveIdx[idx]];
+                    html += `
+                        <div class="bg-neutral-900 rounded-2xl p-5 mb-6 border border-neutral-800 shadow-lg"
+                             ontouchstart="handleTouchStart(event)" ontouchend="handleTouchEnd(event, ${idx})">
+                            <h3 class="text-xl font-bold text-neutral-100 mb-4 flex items-center justify-between">
+                                ${meal.title}
+                                <span class="text-xs bg-neutral-800 px-2 py-1 rounded-full text-lime-400">
+                                    Swipe ${nutritionActiveIdx[idx] + 1}/3
+                                </span>
+                            </h3>
+                            <div class="flex justify-between items-center mb-2">
+                                <button onclick="prevNutrition(${idx})" class="p-1 text-neutral-500 hover:text-white"><i data-lucide="chevron-right"></i></button>
+                                <div class="flex-1 text-center px-4 min-h-[120px] flex flex-col justify-center">
+                                    <h4 class="text-lime-400 font-bold mb-2 text-lg">${currentOpt.name}</h4>
+                                    <p class="text-neutral-300 text-sm leading-relaxed">${currentOpt.desc}</p>
+                                </div>
+                                <button onclick="nextNutrition(${idx})" class="p-1 text-neutral-500 hover:text-white"><i data-lucide="chevron-left"></i></button>
+                            </div>
+                            <div class="flex justify-center gap-2 mt-4">
+                                ${[0,1,2].map(i => `
+                                    <div class="h-1.5 rounded-full transition-all duration-300 ${i === nutritionActiveIdx[idx] ? 'w-6 bg-lime-500 shadow-[0_0_5px_#84cc16]' : 'w-2 bg-neutral-700'}"></div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            // מעקב (3)
+            else if (activeTab === 3) {
+                fab.style.display = 'none';
+                html += `
+                    <h2 class="text-2xl font-black text-white mb-6">יומן מעקב 📈</h2>
+                    
+                    <div class="bg-neutral-900 rounded-2xl p-5 mb-6 border border-neutral-800">
+                        <h3 class="text-neutral-400 text-sm mb-3">רצף אימונים שבועי</h3>
+                        <div class="grid grid-cols-7 gap-2 rtl:dir-rtl">
+                            ${heatmapDays.map(isActive => `
+                                <div class="aspect-square rounded-sm ${isActive ? 'bg-lime-500 shadow-[0_0_8px_rgba(132,204,22,0.4)]' : 'bg-neutral-800'}"></div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <div onclick="togglePelvic()" class="bg-neutral-900 rounded-2xl p-5 mb-6 border transition-all duration-500 cursor-pointer flex items-center justify-between ${trackerState.pelvicDone ? 'border-lime-500 shadow-[0_0_15px_rgba(132,204,22,0.2)]' : 'border-neutral-800'}">
+                        <div>
+                            <h3 class="font-bold text-white mb-1">Daily Check-In</h3>
+                            <p class="text-sm text-neutral-400">ביצעתי היום 5 דקות הרפיית רצפת אגן</p>
+                        </div>
+                        <div class="w-14 h-8 rounded-full p-1 transition-colors duration-300 ${trackerState.pelvicDone ? 'bg-lime-500' : 'bg-neutral-700'}">
+                            <div class="bg-white w-6 h-6 rounded-full shadow-md transform transition-transform duration-300 ${trackerState.pelvicDone ? '-translate-x-6' : 'translate-x-0'}"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-neutral-900 rounded-2xl p-5 mb-6 border border-neutral-800">
+                        <h3 class="text-lg font-bold text-white mb-4">Quick Log - עומס יסף</h3>
+                        <div class="space-y-4">
+                            ${['עליות מתח', 'סקוואט', 'לחיצת חזה'].map(ex => `
+                                <div class="flex items-center justify-between">
+                                    <span class="text-neutral-300 w-24">${ex}</span>
+                                    <div class="flex gap-2" dir="ltr">
+                                        <input type="number" placeholder="Reps" class="w-16 bg-neutral-950 border border-neutral-700 rounded-lg text-center text-white focus:border-lime-500 focus:outline-none py-2">
+                                        <span class="text-neutral-500 self-center">/</span>
+                                        <input type="number" placeholder="Kg" class="w-16 bg-neutral-950 border border-neutral-700 rounded-lg text-center text-white focus:border-lime-500 focus:outline-none py-2">
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            contentDiv.innerHTML = html;
+            
+            // עדכון תפריט תחתון
+            const navDiv = document.getElementById('bottom-nav');
+            navDiv.innerHTML = tabsConfig.map(t => `
+                <button onclick="switchTab(${t.id})" class="flex flex-col items-center justify-center w-[72px] h-14 rounded-2xl transition-all duration-300 ${activeTab === t.id ? 'text-lime-400 bg-neutral-900 shadow-[0_-2px_10px_rgba(132,204,22,0.1)]' : 'text-neutral-500 hover:text-neutral-300'}">
+                    <i data-lucide="${t.icon}" class="w-6 h-6 ${activeTab === t.id ? 'mb-1 glow-lime' : 'mb-1'}"></i>
+                    <span class="text-[11px] font-medium whitespace-nowrap">${t.label}</span>
+                </button>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        window.onload = () => {
+            initData();
+            renderApp();
+        };
+    </script>
+</body>
+</html>
